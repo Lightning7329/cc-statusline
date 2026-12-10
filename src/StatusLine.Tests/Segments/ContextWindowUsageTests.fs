@@ -92,7 +92,8 @@ module ResolveWindowSize =
         |> should equal (Exact expected)
 
     [<Theory>]
-    [<InlineData(82_878, 1_000_000, 18, 460_000)>]
+    // 中間値は agrees と同じく AwayFromZero で丸める (465_000 → 470k)
+    [<InlineData(93_000, 1_000_000, 20, 470_000)>]
     [<InlineData(139_877, 1_000_000, 30, 470_000)>]
     [<InlineData(150_000, 1_000_000, 75, 200_000)>]
     let ``どのウィンドウとも一致しないときは逆算して10k単位に丸めた推定値を返す``
@@ -100,6 +101,12 @@ module ResolveWindowSize =
         =
         resolve totalInputTokens contextWindowSize (Some usedPercentage)
         |> should equal (Estimated expected)
+
+    [<Theory>]
+    [<InlineData(82_878, 18)>]
+    [<InlineData(94_000, 19)>]
+    let ``どのウィンドウとも一致せず使用率が20%未満のときはUnknownを返す`` (totalInputTokens: int, usedPercentage: int) =
+        resolve totalInputTokens 1_000_000 (Some usedPercentage) |> should equal Unknown
 
     [<Fact>]
     let ``推定値はモデルの最大値を超えない`` () =
@@ -180,6 +187,11 @@ module Format =
     let ``上限が推定値のときは~を付けて表示する`` () =
         let seg = format (makeContextWindowWith 139_877 1_000_000 (Some 30))
         (seg.Value |> List.last).Text |> should equal "⣿⣿⣿        30% (139k/~470k)"
+
+    [<Fact>]
+    let ``上限が不明のときは-を表示する`` () =
+        let seg = format (makeContextWindowWith 82_878 1_000_000 (Some 18))
+        (seg.Value |> List.last).Text |> should equal "⣿⣷         18% (82k/-)"
 
     [<Fact>]
     let ``トークン数は%と同じ色のスパンに含まれる`` () =

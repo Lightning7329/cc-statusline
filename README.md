@@ -81,7 +81,8 @@ The `ctx` segment shows how full the context is, e.g. `50% (200k/400k)`. Since C
 the percentage and the limit are relative to the [auto-compact window](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction)
 (the model's full context window when auto-compact is off). Claude Code doesn't pass that window to
 status lines, so a limit that matches neither the model's window nor the 400k default is estimated
-from the percentage and shown with `~` (e.g. `~470k`).
+from the percentage and shown with `~` (e.g. `~470k`). Below 20% usage such an estimate is too rough,
+and the limit is shown as `-` (`18% (82k/-)`).
 
 ### Prompt cache
 

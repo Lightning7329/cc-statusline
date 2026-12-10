@@ -38,16 +38,24 @@ let formatTokens (tokens: int) =
 /// The default (`auto`) auto-compact window on models with a native 1M context window.
 let private defaultAutoCompactWindow = 400_000
 
+/// Below this percentage, a window derived from `used_percentage` is too inaccurate to show
+/// (about ±2.5% at 20%, ±10% at 5%).
+let private minUsageToEstimate = 20
+
 /// The window `used_percentage` is measured against.
 type WindowSize =
-    /// A known window size that agrees with `used_percentage`.
+    /// A known window size that agrees with `used_percentage`, or the model's window when there is
+    /// no percentage to check it against.
     | Exact of int
     /// Derived back from `used_percentage`, which is rounded to a whole number.
     | Estimated of int
+    /// Matches no known window, and the percentage is too small to derive one from.
+    | Unknown
 
 /// Since Claude Code v2.1.336, `used_percentage` is measured against the auto-compact window,
 /// while `context_window_size` stays the model's full window. The auto-compact window is not part of
-/// the input, so it has to be inferred.
+/// the input, so it has to be inferred. At low usage, a custom window can round to the same
+/// percentage as a known one and be mistaken for it.
 /// See https://github.com/anthropics/claude-code/issues/114812
 let resolveWindowSize (contextWindow: ContextWindow) : WindowSize =
     let tokens = float contextWindow.TotalInputTokens
@@ -66,12 +74,14 @@ let resolveWindowSize (contextWindow: ContextWindow) : WindowSize =
             Exact defaultAutoCompactWindow
         elif usage <= 0 then
             Exact modelWindow
+        elif usage < minUsageToEstimate then
+            Unknown
         else
-            // Rounded to 10k so the estimate doesn't jitter on every response.
-            let estimate =
-                int (System.Math.Round(tokens * 100.0 / float usage / 10_000.0)) * 10_000
+            // Rounded to 10k because the lower digits are noise.
+            let tenThousands =
+                System.Math.Round(tokens * 100.0 / float usage / 10_000.0, System.MidpointRounding.AwayFromZero)
 
-            Estimated(min estimate modelWindow)
+            Estimated(min (int tenThousands * 10_000) modelWindow)
 
 let format (contextWindow: ContextWindow) : Segment option =
     let usage = defaultArg contextWindow.UsedPercentage 0
@@ -86,6 +96,7 @@ let format (contextWindow: ContextWindow) : Segment option =
                 match resolveWindowSize contextWindow with
                 | Exact size -> formatTokens size
                 | Estimated size -> "~" + formatTokens size
+                | Unknown -> "-"
 
             sprintf " (%s/%s)" (formatTokens contextWindow.TotalInputTokens) windowSize
         else

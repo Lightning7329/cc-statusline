@@ -77,7 +77,8 @@ type ContextWindow = {
     /// Since v2.1.336, it is a percentage of the auto-compact window, or of context_window_size when
     /// auto-compact is off
     UsedPercentage: int option
-    /// Pre-calculated percentage of context window remaining. May be null early in the session
+    /// Pre-calculated percentage of context remaining: 100 - used_percentage, so relative to the same
+    /// window. May be null early in the session
     RemainingPercentage: int option
     /// Token counts from the last API call, broken out by category. null before the first API call
     /// in a session, and again immediately after /compact until the next API call repopulates it
