@@ -6,6 +6,13 @@ This file is generated and maintained by
 
 New release entries are inserted below this preamble in reverse-chronological order.
 
+## [0.5.1](https://github.com/Lightning7329/cc-statusline/compare/v0.5.0...v0.5.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* ctxセグメントの分母をcontext window sizeからauto-compact windowに変更 ([#142](https://github.com/Lightning7329/cc-statusline/issues/142)) ([951b5ab](https://github.com/Lightning7329/cc-statusline/commit/951b5ab2c402f739e5b03d09c3442171910eeb12)), closes [#141](https://github.com/Lightning7329/cc-statusline/issues/141)
+
 ## [0.5.0](https://github.com/Lightning7329/cc-statusline/compare/v0.4.4...v0.5.0) (2026-11-07)
 
 
