@@ -64,6 +64,63 @@ module FormatTokens =
     let ``Mの小数部が0のときは整数で表示する`` (tokens: int, expected: string) =
         formatTokens tokens |> should equal expected
 
+module ResolveWindowSize =
+
+    let private resolve totalInputTokens contextWindowSize usedPercentage =
+        resolveWindowSize {
+            TotalInputTokens = totalInputTokens
+            TotalOutputTokens = 0
+            ContextWindowSize = contextWindowSize
+            UsedPercentage = usedPercentage
+            RemainingPercentage = None
+            CurrentUsage = None
+        }
+
+    [<Theory>]
+    // モデルの最大値が基準 (auto-compact 無効、v2.1.336 より前)
+    [<InlineData(200_000, 1_000_000, 20, 1_000_000)>]
+    [<InlineData(100_000, 200_000, 50, 200_000)>]
+    // 既定の auto (400k) が基準
+    [<InlineData(200_000, 1_000_000, 50, 400_000)>]
+    [<InlineData(184_378, 1_000_000, 46, 400_000)>]
+    [<InlineData(20_000, 1_000_000, 5, 400_000)>]
+    [<InlineData(410_000, 1_000_000, 100, 400_000)>]
+    let ``割合が既知のウィンドウと一致するときはその値を返す``
+        (totalInputTokens: int, contextWindowSize: int, usedPercentage: int, expected: int)
+        =
+        resolve totalInputTokens contextWindowSize (Some usedPercentage)
+        |> should equal (Exact expected)
+
+    [<Theory>]
+    // 中間値は agrees と同じく AwayFromZero で丸める (465_000 → 470k)
+    [<InlineData(93_000, 1_000_000, 20, 470_000)>]
+    [<InlineData(139_877, 1_000_000, 30, 470_000)>]
+    [<InlineData(150_000, 1_000_000, 75, 200_000)>]
+    let ``どのウィンドウとも一致しないときは逆算して10k単位に丸めた推定値を返す``
+        (totalInputTokens: int, contextWindowSize: int, usedPercentage: int, expected: int)
+        =
+        resolve totalInputTokens contextWindowSize (Some usedPercentage)
+        |> should equal (Estimated expected)
+
+    [<Theory>]
+    [<InlineData(82_878, 18)>]
+    [<InlineData(94_000, 19)>]
+    let ``どのウィンドウとも一致せず使用率が20%未満のときはUnknownを返す`` (totalInputTokens: int, usedPercentage: int) =
+        resolve totalInputTokens 1_000_000 (Some usedPercentage) |> should equal Unknown
+
+    [<Fact>]
+    let ``推定値はモデルの最大値を超えない`` () =
+        resolve 199_000 205_000 (Some 90) |> should equal (Estimated 205_000)
+
+    [<Theory>]
+    [<InlineData(200_000, null)>]
+    [<InlineData(50_000, 0)>]
+    let ``UsedPercentageから逆算できないときはContextWindowSizeを返す``
+        (totalInputTokens: int, usedPercentage: System.Nullable<int>)
+        =
+        resolve totalInputTokens 1_000_000 (Option.ofNullable usedPercentage)
+        |> should equal (Exact 1_000_000)
+
 module Format =
 
     let private makeContextWindowWith totalInputTokens contextWindowSize usedPercentage = {
@@ -120,6 +177,21 @@ module Format =
     let ``使用量と上限のトークン数を括弧内に表示する`` () =
         let seg = format (makeContextWindowWith 120_000 1_000_000 (Some 12))
         (seg.Value |> List.last).Text |> should equal "⣿⣀         12% (120k/1M)"
+
+    [<Fact>]
+    let ``上限にはauto-compact windowを表示する`` () =
+        let seg = format (makeContextWindowWith 200_000 1_000_000 (Some 50))
+        (seg.Value |> List.last).Text |> should equal "⣿⣿⣿⣿⣿      50% (200k/400k)"
+
+    [<Fact>]
+    let ``上限が推定値のときは~を付けて表示する`` () =
+        let seg = format (makeContextWindowWith 139_877 1_000_000 (Some 30))
+        (seg.Value |> List.last).Text |> should equal "⣿⣿⣿        30% (139k/~470k)"
+
+    [<Fact>]
+    let ``上限が不明のときは-を表示する`` () =
+        let seg = format (makeContextWindowWith 82_878 1_000_000 (Some 18))
+        (seg.Value |> List.last).Text |> should equal "⣿⣷         18% (82k/-)"
 
     [<Fact>]
     let ``トークン数は%と同じ色のスパンに含まれる`` () =

@@ -68,12 +68,21 @@ curl -fsSL https://raw.githubusercontent.com/Lightning7329/cc-statusline/main/in
 | Git branch        | Branch, or short hash when detached; cyan `(wt) branch` in worktree  |
 | Model name        | Model with effort and fast mode (e.g. `opus-5-5 (high, fast)`)       |
 | Version           | Claude Code version (e.g. `v2.1.90`)                                 |
-| Context window    | Braille progress bar, usage percentage and tokens (`12% (120k/1M)`)  |
+| Context window    | Progress bar, usage and tokens, see [below](#context-window)         |
 | Lines changed     | Lines added / removed this session (`+156/-23`, green / red)         |
 | Cost              | Session cost in USD                                                  |
 | Session duration  | Elapsed wall-clock time this session (`⏳ 1h 12m 3s`)                |
 | Rate limit        | Remaining requests for context, 5-hour, and 7-day windows            |
 | Prompt cache      | Prompt cache hit ratio and state, see [below](#prompt-cache)         |
+
+### Context window
+
+The `ctx` segment shows how full the context is, e.g. `50% (200k/400k)`. Since Claude Code v2.1.336,
+the percentage and the limit are relative to the [auto-compact window](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction)
+(the model's full context window when auto-compact is off). Claude Code doesn't pass that window to
+status lines, so a limit that matches neither the model's window nor the 400k default is estimated
+from the percentage and shown with `~` (e.g. `~470k`). Below 20% usage such an estimate is too rough,
+and the limit is shown as `-` (`18% (82k/-)`).
 
 ### Prompt cache
 
