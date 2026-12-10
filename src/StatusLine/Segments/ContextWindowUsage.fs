@@ -35,6 +35,44 @@ let formatTokens (tokens: int) =
         else
             sprintf "%d.%dM" (tenths / 10) (tenths % 10)
 
+/// The default (`auto`) auto-compact window on models with a native 1M context window.
+let private defaultAutoCompactWindow = 400_000
+
+/// The window `used_percentage` is measured against.
+type WindowSize =
+    /// A known window size that agrees with `used_percentage`.
+    | Exact of int
+    /// Derived back from `used_percentage`, which is rounded to a whole number.
+    | Estimated of int
+
+/// Since Claude Code v2.1.336, `used_percentage` is measured against the auto-compact window,
+/// while `context_window_size` stays the model's full window. The auto-compact window is not part of
+/// the input, so it has to be inferred.
+/// See https://github.com/anthropics/claude-code/issues/114812
+let resolveWindowSize (contextWindow: ContextWindow) : WindowSize =
+    let tokens = float contextWindow.TotalInputTokens
+    let modelWindow = contextWindow.ContextWindowSize
+
+    match contextWindow.UsedPercentage with
+    | None -> Exact modelWindow
+    | Some usage ->
+        let agrees window =
+            min 100.0 (System.Math.Round(tokens * 100.0 / float window, System.MidpointRounding.AwayFromZero)) =
+                float usage
+
+        if agrees modelWindow then
+            Exact modelWindow
+        elif defaultAutoCompactWindow < modelWindow && agrees defaultAutoCompactWindow then
+            Exact defaultAutoCompactWindow
+        elif usage <= 0 then
+            Exact modelWindow
+        else
+            // Rounded to 10k so the estimate doesn't jitter on every response.
+            let estimate =
+                int (System.Math.Round(tokens * 100.0 / float usage / 10_000.0)) * 10_000
+
+            Estimated(min estimate modelWindow)
+
 let format (contextWindow: ContextWindow) : Segment option =
     let usage = defaultArg contextWindow.UsedPercentage 0
     let percentage = sprintf "%d%%" usage
@@ -44,10 +82,12 @@ let format (contextWindow: ContextWindow) : Segment option =
     // TotalInputTokens is 0 before the first API response; omit the token counts until then.
     let tokens =
         if contextWindow.TotalInputTokens > 0 && contextWindow.ContextWindowSize > 0 then
-            sprintf
-                " (%s/%s)"
-                (formatTokens contextWindow.TotalInputTokens)
-                (formatTokens contextWindow.ContextWindowSize)
+            let windowSize =
+                match resolveWindowSize contextWindow with
+                | Exact size -> formatTokens size
+                | Estimated size -> "~" + formatTokens size
+
+            sprintf " (%s/%s)" (formatTokens contextWindow.TotalInputTokens) windowSize
         else
             ""
 

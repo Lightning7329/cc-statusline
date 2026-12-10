@@ -71,9 +71,11 @@ type ContextWindow = {
     /// Maximum context window size in tokens. 200000 by default, or 1000000 for models with
     /// extended context.
     ContextWindowSize: int
-    /// Pre-calculated percentage of context window used. Calculated from input tokens only:
+    /// Pre-calculated percentage of context used. Calculated from input tokens only:
     /// input_tokens + cache_creation_input_tokens + cache_read_input_tokens.
-    /// It does not include output_tokens. May be null early in the session
+    /// It does not include output_tokens. May be null early in the session.
+    /// Since v2.1.336, it is a percentage of the auto-compact window, or of context_window_size when
+    /// auto-compact is off
     UsedPercentage: int option
     /// Pre-calculated percentage of context window remaining. May be null early in the session
     RemainingPercentage: int option
