@@ -38,6 +38,6 @@
   <ItemGroup>
     <PackageReference Include="FSharp.SystemTextJson" Version="1.4.36" />
     <PackageReference Include="Pastel" Version="8.0.0" />
-    <PackageReference Include="Wacton.Unicolour" Version="8.0.0" />
+    <PackageReference Include="Wacton.Unicolour" Version="9.0.0" />
   </ItemGroup>
 </Project>
