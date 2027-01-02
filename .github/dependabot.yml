@@ -31,6 +31,12 @@ updates:
       timezone: Asia/Tokyo
     commit-message:
       prefix: "chore(dev-deps)"
+    # ProjectReference 先の依存もここから検出されるため、
+    # ランタイム依存は本体側のエントリ（chore(deps)）だけで更新する
+    ignore:
+      - dependency-name: FSharp.SystemTextJson
+      - dependency-name: Pastel
+      - dependency-name: Wacton.Unicolour
     groups:
       dev-dependencies:
         update-types:
